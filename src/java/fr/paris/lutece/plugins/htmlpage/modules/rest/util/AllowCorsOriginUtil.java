@@ -33,14 +33,13 @@
  */
 package fr.paris.lutece.plugins.htmlpage.modules.rest.util;
 
-import javax.servlet.http.HttpServletRequest;
-import javax.ws.rs.core.Response.ResponseBuilder;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.ws.rs.core.Response.ResponseBuilder;
 
 import org.apache.commons.lang3.StringUtils;
-import org.springframework.util.AntPathMatcher;
-import org.springframework.util.PathMatcher;
 
 import fr.paris.lutece.portal.service.util.AppPropertiesService;
+import fr.paris.lutece.util.http.AntPathMatcher;
 
 /**
  * 
@@ -54,7 +53,7 @@ public class AllowCorsOriginUtil
     private static final String      PROPERTY_CORS_METHODS_KEY     = "htmlpage-rest.cors.methods";
     private static final String      PROPERTY_CORS_METHODS_DEFAULT = "GET, POST, DELETE, PUT";
     private static final String      PROPERTY_CORS_ORIGIN_KEY      = "htmlpage-rest.cors.origin";
-    private static final PathMatcher PATH_MATCHER                  = new AntPathMatcher( );
+    private static final AntPathMatcher PATH_MATCHER                  = new AntPathMatcher( );
     private static final boolean     PROPERTY_CORS_ENABLED_DEFAULT = false;
 
     /**
