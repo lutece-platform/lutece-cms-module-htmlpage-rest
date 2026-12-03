@@ -36,7 +36,7 @@ package fr.paris.lutece.plugins.htmlpage.modules.rest.rs;
 
 import fr.paris.lutece.plugins.htmlpage.business.HtmlPage;
 import fr.paris.lutece.plugins.htmlpage.modules.rest.util.AllowCorsOriginUtil;
-import fr.paris.lutece.plugins.htmlpage.service.HtmlPageService;
+import fr.paris.lutece.plugins.htmlpage.service.IHtmlPageService;
 import fr.paris.lutece.plugins.htmlpage.utils.HtmlPageUtil;
 import fr.paris.lutece.plugins.rest.service.RestConstants;
 import fr.paris.lutece.util.json.ErrorJsonResponse;
@@ -44,28 +44,36 @@ import fr.paris.lutece.util.json.JsonResponse;
 import fr.paris.lutece.util.json.JsonUtil;
 import fr.paris.lutece.portal.service.util.AppLogService;
 
-import javax.servlet.http.HttpServletRequest;
-import javax.ws.rs.GET;
-import javax.ws.rs.Path;
-import javax.ws.rs.PathParam;
-import javax.ws.rs.Produces;
-import javax.ws.rs.QueryParam;
-import javax.ws.rs.core.Context;
-import javax.ws.rs.core.MediaType;
-import javax.ws.rs.core.Response;
-import javax.ws.rs.core.Response.ResponseBuilder;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.ws.rs.GET;
+import jakarta.ws.rs.Path;
+import jakarta.ws.rs.PathParam;
+import jakarta.ws.rs.Produces;
+import jakarta.ws.rs.QueryParam;
+import jakarta.ws.rs.core.Context;
+import jakarta.ws.rs.core.MediaType;
+import jakarta.ws.rs.core.Response;
+import jakarta.ws.rs.core.Response.ResponseBuilder;
 
 /**
  * HtmlPageRest
  */
 @Path( RestConstants.BASE_PATH + Constants.API_PATH + Constants.VERSION_PATH + Constants.HTMLPAGE_PATH )
+@ApplicationScoped
 public class HtmlPageRest
 {
     private static final int VERSION_1 = 1;
 
+    @Inject
+    private IHtmlPageService _htmlPageService;
+
     /**
      * Get HtmlPage
      * 
+     * @param request
+     *            the HTTP request, read for the CORS origin
      * @param nVersion
      *            the API version
      * @param id
@@ -85,7 +93,8 @@ public class HtmlPageRest
             AllowCorsOriginUtil.setResponse( responseBuilder, request );         
             return getHtmlPageV1( responseBuilder, id, idDefault );
         }
-        AppLogService.error( Constants.ERROR_NOT_FOUND_VERSION );
+        // A consumer calling an unknown version is answered 404, it is no error of the server
+        AppLogService.debug( "{} : version {}", Constants.ERROR_NOT_FOUND_VERSION, nVersion );
         return responseBuilder.status( Response.Status.NOT_FOUND ).entity( JsonUtil.buildJsonResponse( new ErrorJsonResponse( Response.Status.NOT_FOUND.name( ), Constants.ERROR_NOT_FOUND_VERSION ) ) )
                 .build( );
     }
@@ -93,6 +102,8 @@ public class HtmlPageRest
     /**
      * Get HtmlPage V1
      * 
+     * @param responseBuilder
+     *            the response builder, CORS headers already set
      * @param id
      *            the id
      * @param idDefault
@@ -101,21 +112,44 @@ public class HtmlPageRest
      */
     private Response getHtmlPageV1( ResponseBuilder responseBuilder, int id, int idDefault )
     {
-        HtmlPage htmlPage = HtmlPageService.getInstance( ).getHtmlPageCache( id );
-        
-        if ( htmlPage == null || HtmlPageUtil.isRoleExist( htmlPage.getRole( ) ) )
-        {
-            htmlPage = HtmlPageService.getInstance( ).getHtmlPageCache( idDefault );
-        }
+        HtmlPage htmlPage = findHtmlPage( id, idDefault );
 
-        if ( htmlPage == null || HtmlPageUtil.isRoleExist( htmlPage.getRole( ) ) )
+        if ( htmlPage == null )
         {
-            AppLogService.error( Constants.ERROR_NOT_FOUND_RESOURCE );
+            // A consumer asking for a page that cannot be served is answered 404, it is no error of the server
+            AppLogService.debug( "{} : id {}, id_default {}", Constants.ERROR_NOT_FOUND_RESOURCE, id, idDefault );
             return responseBuilder.status( Response.Status.NOT_FOUND ).entity( JsonUtil.buildJsonResponse( new ErrorJsonResponse( Response.Status.NOT_FOUND.name( ), Constants.ERROR_NOT_FOUND_RESOURCE ) ) )
                     .build( );
         }
 
         return responseBuilder.status( Response.Status.OK ).entity( JsonUtil.buildJsonResponse( new JsonResponse( htmlPage.getHtmlContent( ) ) ) ).build( );
+    }
+
+    /**
+     * Finds the page to serve: the page of the given id, else the default page, provided it is enabled and restricted to
+     * no role.
+     * 
+     * @param id
+     *            the id
+     * @param idDefault
+     *            the idDefault
+     * @return the page to serve, or null when neither page can be served
+     */
+    HtmlPage findHtmlPage( int id, int idDefault )
+    {
+        HtmlPage htmlPage = _htmlPageService.getHtmlPageCache( id );
+
+        if ( htmlPage == null || HtmlPageUtil.isRoleExist( htmlPage.getRole( ) ) )
+        {
+            htmlPage = _htmlPageService.getHtmlPageCache( idDefault );
+        }
+
+        if ( htmlPage == null || HtmlPageUtil.isRoleExist( htmlPage.getRole( ) ) )
+        {
+            return null;
+        }
+
+        return htmlPage;
     }
 
 }
